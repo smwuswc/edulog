@@ -21,7 +21,7 @@
     --accent:#DB9A3C; --accent-soft:#FBEEDA;
     --good:#2E8B57; --good-soft:#E3F3EA;
     --warn:#C0392B; --warn-soft:#FBEAE8;
-    --ch-smmooc:#4C3F91; --ch-youtube:#D64545; --ch-kocw:#2E8B57;
+    --ch-smmooc:#4C3F91; --ch-youtube:#D64545; --ch-kocw:#2E8B57; --ch-swuniv:#1F6FB2;
     --shadow:0 1px 2px rgba(33,29,46,.06), 0 8px 24px -10px rgba(33,29,46,.16);
     --font-display:'IBM Plex Sans KR','Pretendard',sans-serif;
     --font-body:'Noto Sans KR','Pretendard',sans-serif;
@@ -37,7 +37,7 @@
       --accent:#E8AE5C; --accent-soft:#3A2E1E;
       --good:#5FBE8A; --good-soft:#1D3327;
       --warn:#E17A6C; --warn-soft:#3A211E;
-      --ch-smmooc:#A78FE8; --ch-youtube:#E8746B; --ch-kocw:#5FBE8A;
+      --ch-smmooc:#A78FE8; --ch-youtube:#E8746B; --ch-kocw:#5FBE8A; --ch-swuniv:#6AADE8;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -10px rgba(0,0,0,.55);
     }
   }
@@ -50,7 +50,7 @@
     --accent:#E8AE5C; --accent-soft:#3A2E1E;
     --good:#5FBE8A; --good-soft:#1D3327;
     --warn:#E17A6C; --warn-soft:#3A211E;
-    --ch-smmooc:#A78FE8; --ch-youtube:#E8746B; --ch-kocw:#5FBE8A;
+    --ch-smmooc:#A78FE8; --ch-youtube:#E8746B; --ch-kocw:#5FBE8A; --ch-swuniv:#6AADE8;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -10px rgba(0,0,0,.55);
   }
   *{box-sizing:border-box;}
@@ -206,8 +206,8 @@
 
   var CFG = window.SITE_CONFIG || {};
   var EDUTALK_URL = String(CFG.edutalkUrl || 'https://smwuswc.github.io/edutalk/');
-  var CHANNELS = ['SMMOOC', 'YouTube', 'KOCW'];
-  var CHANNEL_VAR = {SMMOOC:'--ch-smmooc', YouTube:'--ch-youtube', KOCW:'--ch-kocw'};
+  var CHANNELS = ['SMMOOC', 'YouTube', 'SWUNIV', 'KOCW'];   // SWUNIV = AI·SW 중심대학협의회 온라인 강좌
+  var CHANNEL_VAR = {SMMOOC:'--ch-smmooc', YouTube:'--ch-youtube', SWUNIV:'--ch-swuniv', KOCW:'--ch-kocw'};
   var MONTHS = [1,2,3,4,5,6,7,8,9,10,11,12];
   var THIS_YEAR = new Date().getFullYear();
   var YEARS = [];
@@ -636,7 +636,7 @@
     });
     h += '</div>';
     if(!declaredChannels(c).length){
-      h += '<div class="hint" style="margin-top:8px">소통관에 이 강좌의 사이트(SMMOOC/YouTube/KOCW)가 등록되어 있지 않아 모든 채널을 표시합니다.</div>';
+      h += '<div class="hint" style="margin-top:8px">소통관에 이 강좌의 사이트(SMMOOC/YouTube/SWUNIV/KOCW)가 등록되어 있지 않아 모든 채널을 표시합니다.</div>';
     }
 
     if(state.viewsError){
@@ -839,7 +839,7 @@
         if(countRaw === '') return;
         var rowNo = i + 2;
         if(!titleToId[title]){ errors.push(rowNo + '행: 강좌명 "' + title + '"을(를) 찾을 수 없습니다.'); return; }
-        if(!chKey){ errors.push(rowNo + '행: 채널 "' + channel + '"은(는) SMMOOC/YouTube/KOCW 중 하나여야 합니다.'); return; }
+        if(!chKey){ errors.push(rowNo + '행: 채널 "' + channel + '"은(는) SMMOOC/YouTube/SWUNIV/KOCW 중 하나여야 합니다.'); return; }
         if(!(year >= 2000 && year <= 2100)){ errors.push(rowNo + '행: 연도 값이 올바르지 않습니다.'); return; }
         if(!(month >= 1 && month <= 12)){ errors.push(rowNo + '행: 월 값은 1~12여야 합니다.'); return; }
         if(!isFinite(count) || count < 0 || Math.floor(count) !== count){ errors.push(rowNo + '행: 조회수는 0 이상의 정수여야 합니다.'); return; }
