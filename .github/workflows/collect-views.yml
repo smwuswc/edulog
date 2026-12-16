@@ -13,6 +13,13 @@ on:
         description: '특정 채널만 (예: YouTube,SMMOOC). 비우면 전체'
         required: false
         default: ''
+      mode:
+        description: '무엇을 실행할까요'
+        type: choice
+        options:
+          - 오늘 조회수 수집
+          - YouTube 과거 월별 조회수 가져오기
+        default: 오늘 조회수 수집
 
 concurrency:
   group: collect-views
@@ -34,10 +41,22 @@ jobs:
           cache-dependency-path: collector/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기'
       - name: 조회수 수집
+        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           ONLY: ${{ inputs.only }}
         run: node collect.mjs ${ONLY:+--only=$ONLY}
+      - name: YouTube 과거 월별 조회수 가져오기
+        if: inputs.mode == 'YouTube 과거 월별 조회수 가져오기'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          YT_OAUTH_CLIENT_ID: ${{ secrets.YT_OAUTH_CLIENT_ID }}
+          YT_OAUTH_CLIENT_SECRET: ${{ secrets.YT_OAUTH_CLIENT_SECRET }}
+          YT_OAUTH_REFRESH_TOKEN: ${{ secrets.YT_OAUTH_REFRESH_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node youtube-history.mjs
