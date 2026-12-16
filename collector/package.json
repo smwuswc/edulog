@@ -1,0 +1,16 @@
+{
+  "name": "edulog-view-collector",
+  "private": true,
+  "description": "SMMOOC·YouTube·SWUNIV 강좌 조회수를 매일 모아 edulog(Firestore)의 월별 조회수에 반영합니다.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "collect": "node collect.mjs",
+    "dry-run": "node collect.mjs --dry-run",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "playwright": "^1.49.0"
+  }
+}
