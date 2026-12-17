@@ -59,6 +59,8 @@ export async function listThreads(videoId) {
     } while (pageToken);
   } catch (e) {
     if (/disabled|403/i.test(e.message)) return { threads: [], disabled: true };
+    // 재생목록에 남아 있지만 삭제·비공개된 영상
+    if (/404|could not be found/i.test(e.message)) return { threads: [], missing: true };
     throw e;
   }
   return { threads: out, disabled: false };
@@ -90,21 +92,22 @@ async function main() {
   for (const c of courses) {
     const targets = courseTargets(c).filter((t) => t.platform === 'YouTube');
     if (!targets.length) continue;
-    const row = { course: c.title, videos: 0, comments: 0, created: 0, updated: 0, answered: 0, byType: { qna: 0, review: 0, improve: 0, other: 0 }, disabled: 0 };
+    const row = { course: c.title, videos: 0, comments: 0, created: 0, updated: 0, answered: 0, byType: { qna: 0, review: 0, improve: 0, other: 0 }, disabled: 0, missing: 0, staff: 0 };
     try {
       const col = db.collection(`courses/${c.id}/posts`);
       for (const t of targets) {
         const videos = await listVideos(t.url);
         row.videos += videos.length;
         for (const v of videos) {
-          const { threads, disabled } = await listThreads(v.videoId);
+          const { threads, disabled, missing } = await listThreads(v.videoId);
           if (disabled) { row.disabled++; continue; }
+          if (missing) { row.missing++; continue; }
           for (const th of threads) {
             const total = Number(th.snippet?.totalReplyCount || 0);
             const shown = th.replies?.comments?.length || 0;
             const replies = total > shown ? await listReplies(th.snippet.topLevelComment.id) : undefined;
             const post = threadToPost(th, v, replies, answerChannelIds);
-            if (!post) continue;
+            if (!post) { row.staff++; continue; }
             row.comments++;
             const ref = col.doc(postDocId(post.youtube.commentId));
             const cur = await ref.get();
@@ -122,7 +125,9 @@ async function main() {
         }
       }
       row.ok = true;
-      console.log(`  ✓ ${c.title}: 동영상 ${row.videos}개 · 댓글 ${row.comments}개 · 새 글 ${row.created}개 · 갱신 ${row.updated}개`);
+      const notes = [row.staff && `채널·답변 계정 댓글 ${row.staff}개 제외`, row.missing && `삭제·비공개 영상 ${row.missing}개`, row.disabled && `댓글 사용 중지 영상 ${row.disabled}개`].filter(Boolean);
+      row.note = notes.join(', ');
+      console.log(`  ✓ ${c.title}: 동영상 ${row.videos}개 · 댓글 ${row.comments}개 · 새 글 ${row.created}개 · 갱신 ${row.updated}개${notes.length ? ' · ' + row.note : ''}`);
     } catch (e) {
       row.ok = false; row.error = e.message;
       console.log(`  ✗ ${c.title}: ${e.message}`);
@@ -144,7 +149,7 @@ function writeSummary(today, rows) {
   for (const r of rows) {
     const b = r.byType;
     md += r.ok
-      ? `| ${esc(r.course)} | ${r.videos} | ${r.comments} | ${r.created} (${b.qna}/${b.review}/${b.improve}/${b.other}) | ${r.answered} | ${r.disabled ? `댓글 사용 중지 동영상 ${r.disabled}개` : ''} |\n`
+      ? `| ${esc(r.course)} | ${r.videos} | ${r.comments} | ${r.created} (${b.qna}/${b.review}/${b.improve}/${b.other}) | ${r.answered} | ${esc(r.note)} |\n`
       : `| ${esc(r.course)} | - | - | - | - | ⚠️ ${esc(r.error)} |\n`;
   }
   appendFileSync(file, md + '\n');
