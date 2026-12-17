@@ -524,11 +524,14 @@
         db.collection('courses/' + c.id + '/posts').get(),
         db.collection('courses/' + c.id + '/reviews').get()
       ]).then(function(res){
-        var r = { qna: 0, improve: 0, review: 0, pending: 0 };
+        var r = { qna: 0, improve: 0, review: 0, pending: 0, youtube: 0 };
         res[0].docs.forEach(function(d){
           var p = d.data();
           if(!inYear(p.createdAt, yr)) return;
+          if(p.type === 'other') return;           // YouTube 댓글 중 인사·광고 등
+          if(p.source === 'youtube') r.youtube++;
           if(p.type === 'improve') r.improve++;
+          else if(p.type === 'review') r.review++;  // YouTube 댓글로 받은 평가 의견
           else { r.qna++; if(!p.answer) r.pending++; }
         });
         res[1].docs.forEach(function(d){
@@ -1052,14 +1055,15 @@
       return h;
     }
     var list = filteredCourses();
-    var tot = { qna: 0, review: 0, improve: 0, pending: 0 };
-    state.courses.forEach(function(c){ var r = state.qna[c.id]; if(r){ tot.qna += r.qna; tot.review += r.review; tot.improve += r.improve; tot.pending += r.pending; } });
+    var tot = { qna: 0, review: 0, improve: 0, pending: 0, youtube: 0 };
+    state.courses.forEach(function(c){ var r = state.qna[c.id]; if(r){ tot.qna += r.qna; tot.review += r.review; tot.improve += r.improve; tot.pending += r.pending; tot.youtube += (r.youtube||0); } });
     h += '<div class="stat-row" style="margin-top:14px">';
     h += '<div class="stat-tile"><div class="label">'+state.year+'년 질의사항</div><div class="val mono">'+fmt(tot.qna)+'</div></div>';
     h += '<div class="stat-tile"><div class="label">답변 대기</div><div class="val mono">'+fmt(tot.pending)+'</div></div>';
     h += '<div class="stat-tile"><div class="label">평가</div><div class="val mono">'+fmt(tot.review)+'</div></div>';
     h += '<div class="stat-tile"><div class="label">개선사항</div><div class="val mono">'+fmt(tot.improve)+'</div></div>';
     h += '</div>';
+    h += '<div class="hint" style="margin-top:8px">질의·평가·개선사항에는 소통관에 직접 쓴 글과 YouTube 댓글에서 옮겨온 글(이 중 '+fmt(tot.youtube)+'건)이 함께 들어 있습니다. 평가는 별점 설문과 YouTube 평가 댓글을 합한 수입니다.</div>';
     h += '<div class="qna-grid" style="margin-top:14px">';
     if(!list.length) h += '<div class="empty">해당 카테고리의 강좌가 없습니다.</div>';
     list.forEach(function(c){

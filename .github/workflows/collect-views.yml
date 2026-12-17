@@ -19,6 +19,7 @@ on:
         options:
           - 오늘 조회수 수집
           - YouTube 과거 월별 조회수 가져오기
+          - YouTube 댓글만 가져오기
         default: 오늘 조회수 수집
 
 concurrency:
@@ -41,15 +42,23 @@ jobs:
           cache-dependency-path: collector/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기'
+        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기' && inputs.mode != 'YouTube 댓글만 가져오기'
       - name: 조회수 수집
-        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기'
+        if: inputs.mode != 'YouTube 과거 월별 조회수 가져오기' && inputs.mode != 'YouTube 댓글만 가져오기'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           ONLY: ${{ inputs.only }}
         run: node collect.mjs ${ONLY:+--only=$ONLY}
+      # 조회수 수집이 일부 실패해도 댓글은 가져옵니다.
+      - name: YouTube 댓글 → 소통관 질의·평가·개선사항
+        if: ${{ !cancelled() && (inputs.mode == null || inputs.mode == '' || inputs.mode == '오늘 조회수 수집' || inputs.mode == 'YouTube 댓글만 가져오기') }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node comments.mjs
       - name: YouTube 과거 월별 조회수 가져오기
         if: inputs.mode == 'YouTube 과거 월별 조회수 가져오기'
         env:

@@ -1,0 +1,43 @@
+name: 소통관 답변 → YouTube 답글
+
+# 소통관 관리자가 YouTube 댓글 글에 답변을 쓰면, 답변 계정(smwu.swc@gmail.com)으로 YouTube에 답글을 답니다.
+# 설정(YT_REPLY_REFRESH_TOKEN 등)이 없으면 아무것도 하지 않고 끝납니다. collector/README.md 참고.
+on:
+  schedule:
+    - cron: '7 * * * *'   # 매시 7분
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '시험 실행 (YouTube에 올리지 않고 대상만 보기)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: youtube-replies
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: collector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: collector/package-lock.json
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: 답변을 YouTube 답글로 게시
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YT_OAUTH_CLIENT_ID: ${{ secrets.YT_OAUTH_CLIENT_ID }}
+          YT_OAUTH_CLIENT_SECRET: ${{ secrets.YT_OAUTH_CLIENT_SECRET }}
+          YT_REPLY_REFRESH_TOKEN: ${{ secrets.YT_REPLY_REFRESH_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node reply-answers.mjs

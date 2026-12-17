@@ -66,3 +66,35 @@ YouTube Analytics에서 각 강좌 재생목록 동영상의 **실제 월별 조
 6. Actions → "조회수 자동 수집" → Run workflow → 무엇을 실행할까요: **YouTube 과거 월별 조회수 가져오기**, "시험 실행" 체크 → 결과 표 확인 후 체크 해제하고 다시 실행.
 
 테스트 모드 앱의 Refresh token은 7일 뒤 만료되므로, 한 번 가져온 뒤에는 Secrets에서 지워도 됩니다.
+
+## YouTube 댓글 → 소통관 질의·평가·개선사항
+
+소통관에 직접 들어와 글을 쓰는 사람이 적으므로, **강좌 YouTube 영상의 공개 댓글을 소통관 글로 옮겨** 질의·평가·개선사항으로 접수합니다.
+매일 조회수 수집 뒤에 함께 실행되며(같은 `YOUTUBE_API_KEY` 사용, 추가 설정 없음), Actions → Run workflow → **YouTube 댓글만 가져오기**로 따로 돌릴 수도 있습니다.
+
+- 강좌에 등록된 YouTube 재생목록(또는 동영상)의 모든 영상 댓글을 읽어 `courses/{강좌ID}/posts/yt_{댓글ID}`에 저장합니다. 같은 댓글은 한 번만 들어갑니다.
+- 출처를 남깁니다: 작성자 이름·채널 주소, 영상 제목, 댓글로 바로 가는 주소(`youtube.url`), 작성 시각, 좋아요 수.
+- 자동 분류: 말머리(`질문:`, `[평가]`, `개선)` 등) → 개선 요청 표현 → 질문 표현 → 강의 품질 지적 → 소감 순으로 보고, 나머지 일반 의견은 **평가**로 받습니다. 이모지만 있거나 링크 광고로 보이는 댓글은 **기타**(공개 목록에서 숨김)로 둡니다.
+- 관리자는 소통관에서 분류를 바꿀 수 있고, 바꾼 분류와 소통관에서 쓴 답변은 다음 수집 때 덮어쓰지 않습니다.
+- 채널(사업단 계정)이 YouTube에서 단 답글은 자동으로 그 글의 **답변**으로 기록됩니다. 소통관에서 먼저 답변했다면, 글에 있는 "YouTube 답글용 복사" 버튼으로 문구를 복사해 채널 관리자가 YouTube에 붙여 넣으면 됩니다.
+- 사용량: 영상 1개당 하루 1~2 단위 정도 (하루 무료 1만 단위).
+
+```bash
+node comments.mjs --dry-run            # 결과만 보기
+node comments.mjs --course=강좌ID       # 강좌 하나만
+```
+
+### 소통관 답변을 YouTube 답글로 자동 게시 (한 번만 설정)
+
+관리자가 소통관에서 YouTube 댓글 글에 답변을 등록하면, 매시 7분에 **답변 계정(smwu.swc@gmail.com)의 YouTube 채널 이름으로** 원래 댓글에 답글이 달립니다. 답글 끝에는 그 강좌의 소통관 주소가 붙습니다.
+
+1. smwu.swc@gmail.com으로 YouTube에 로그인해 채널(핸들)이 없으면 만듭니다. 채널이 있어야 댓글을 달 수 있습니다.
+2. [OAuth 동의 화면](https://console.cloud.google.com/auth/audience?project=swcu-ebf98): 테스트 사용자에 smwu.swc@gmail.com 추가.
+   테스트 상태의 토큰은 7일 뒤 만료되므로, 계속 쓰려면 같은 화면에서 **앱 게시(프로덕션으로 푸시)** 를 누릅니다. (확인되지 않은 앱 경고가 뜨지만 "고급 → 계속"으로 진행 가능)
+3. 클라이언트 ID·보안 비밀은 위 "과거 월별 조회수"의 3번 것을 그대로 씁니다. (없으면 그 3번대로 만들기)
+4. [OAuth Playground](https://developers.google.com/oauthplayground) → 톱니바퀴 → "Use your own OAuth credentials"에 ID·비밀 입력
+   → 입력칸에 `https://www.googleapis.com/auth/youtube.force-ssl` → Authorize APIs → **smwu.swc@gmail.com**으로 로그인 → "Exchange authorization code for tokens" → Refresh token 복사.
+5. 저장소 Secrets에 `YT_REPLY_REFRESH_TOKEN`(4번 토큰), `YT_OAUTH_CLIENT_ID`, `YT_OAUTH_CLIENT_SECRET` 등록.
+6. Actions → "소통관 답변 → YouTube 답글" → Run workflow("시험 실행" 체크)로 게시 계정과 대상을 확인.
+
+설정 전에는 아무것도 하지 않고 끝나며, 소통관 관리자 화면의 "답글 문구 복사"로 직접 붙여 넣을 수 있습니다.

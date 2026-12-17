@@ -7,6 +7,8 @@
   "scripts": {
     "collect": "node collect.mjs",
     "dry-run": "node collect.mjs --dry-run",
+    "comments": "node comments.mjs",
+    "reply": "node reply-answers.mjs",
     "test": "node --test"
   },
   "dependencies": {
