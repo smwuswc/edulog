@@ -107,8 +107,10 @@ test('pendingReplies: 소통관에서 쓴 답변 중 아직 YouTube에 안 올�
     { id: 'e', data: { answer: '소통관 직접 글', type: 'qna' } },
     { id: 'f', data: { source: 'youtube', answer: '답', youtube: yt({ channelId: 'OTHER' }) } },
     { id: 'g', data: { source: 'youtube', answer: '답', youtube: yt({ replyError: '403' }) } },
+    { id: 'h', data: { source: 'youtube', answer: '답', youtube: yt({ postingAt: 1000 }) } },
   ];
-  assert.deepEqual(pendingReplies(posts).map((p) => p.id), ['a', 'f']);
+  assert.deepEqual(pendingReplies(posts, 1000 + 60000).map((p) => p.id), ['a', 'f']);
+  assert.deepEqual(pendingReplies(posts, 1000 + 11 * 60000).map((p) => p.id), ['a', 'f', 'h']);
 });
 
 test('replyText: 링크 없이 답변만 (링크가 있으면 YouTube가 보류함)', () => {
