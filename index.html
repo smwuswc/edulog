@@ -252,7 +252,7 @@
     viewsLoaded: false,
     views: {},
     viewsError: '',
-    viewsEst: {},        // {channel: {month: 관리자 입력 조회수}} (엑셀 일괄등록에서 구분=관리자입력값)
+    viewsEst: {},        // {channel: {month: 담당자 입력 조회수}} (엑셀 일괄등록에서 구분=담당자입력값)
     viewsMeta: {},       // {channel: {month: {source, cumEnd, cumEndDate}}}
     chartChannel: '',    // '' = 전체(채널별 누적 막대), 아니면 해당 채널만
     overview: null,      // {courseId: {channel: {month: count}}} (선택 연도, 분기 집계 탭)
@@ -674,10 +674,10 @@
     return { total: total, est: est, avg: Math.round(total / qn), quarters: qn };
   }
 
-  // 칸 값: 수집/입력값 + 관리자 입력값 합계, 관리자 입력값이 있으면 아래에 작게 표시
+  // 칸 값: 수집/입력값 + 담당자 입력값 합계, 담당자 입력값이 있으면 아래에 작게 표시
   function qCell(v, e, na){
     if(na) return '<td class="na">-</td>';
-    return '<td>'+fmt(v + e)+(e ? '<span class="est">관리자 입력 '+fmt(e)+'</span>' : '')+'</td>';
+    return '<td>'+fmt(v + e)+(e ? '<span class="est">담당자 입력 '+fmt(e)+'</span>' : '')+'</td>';
   }
   function renderCourseQuarterTable(channels, views, est){
     var chs = visibleChannels(channels);
@@ -745,7 +745,7 @@
         } else {
           svg += '<rect class="bar-seg" x="'+x0+'" y="'+top+'" width="'+barW+'" height="'+hh+'" fill="var('+colorVar+')"/>';
         }
-        // 관리자 입력값 부분은 같은 색 위에 빗금
+        // 담당자 입력값 부분은 같은 색 위에 빗금
         var e = qe[ch][qi];
         if(e > 0){
           var eh = Math.min(hh, (e / niceMax) * plotH);
@@ -771,7 +771,7 @@
     var h = '<div class="tt">'+state.year+'년 '+q+'분기 <span style="font-weight:400;color:var(--ink-faint)">('+months[0]+'~'+months[2]+'월)</span></div>';
     chs.forEach(function(ch){
       var e = chSum(state.viewsEst, ch, months), v = chSum(state.views, ch, months) + e; total += v;
-      h += '<div class="tr"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--primary')+')"></span>'+esc(ch)+(e ? ' <span style="color:var(--ink-faint)">(관리자 입력 '+fmt(e)+')</span>' : '')+'<span class="v">'+fmt(v)+'</span></div>';
+      h += '<div class="tr"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--primary')+')"></span>'+esc(ch)+(e ? ' <span style="color:var(--ink-faint)">(담당자 입력 '+fmt(e)+')</span>' : '')+'<span class="v">'+fmt(v)+'</span></div>';
     });
     if(chs.length > 1) h += '<div class="tr" style="border-top:1px solid var(--line-soft);margin-top:3px;padding-top:3px;font-weight:700">합계<span class="v">'+fmt(total)+'</span></div>';
     tip.innerHTML = h;
@@ -857,7 +857,7 @@
     var s = computeSummary(channels);
     var chLabel = state.chartChannel && channels.indexOf(state.chartChannel) !== -1 ? state.chartChannel + ' ' : '';
     h += '<div class="stat-row" style="margin-top:14px">';
-    h += '<div class="stat-tile"><div class="label">'+state.year+'년 '+esc(chLabel)+'조회수 합계'+(s.est ? ' (관리자 입력 '+fmt(s.est)+' 포함)' : '')+'</div><div class="val mono" id="sum-total">'+fmt(s.total)+'</div></div>';
+    h += '<div class="stat-tile"><div class="label">'+state.year+'년 '+esc(chLabel)+'조회수 합계'+(s.est ? ' (담당자 입력 '+fmt(s.est)+' 포함)' : '')+'</div><div class="val mono" id="sum-total">'+fmt(s.total)+'</div></div>';
     h += '<div class="stat-tile"><div class="label">분기 평균 ('+s.quarters+'개 분기 기준)</div><div class="val mono" id="sum-avg">'+fmt(s.avg)+'</div></div>';
     var cum = latestCumulative(visibleChannels(channels)), cumChs = Object.keys(cum);
     if(cumChs.length){
@@ -877,7 +877,7 @@
       if(vis.length > 1) vis.forEach(function(ch){
         h += '<span class="li"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--ink-faint')+')"></span>'+esc(ch)+'</span>';
       });
-      if(hasEst) h += '<span class="li"><span class="sw hatch"></span>빗금: 관리자 입력값 (자동 수집 시작 전 기간)</span>';
+      if(hasEst) h += '<span class="li"><span class="sw hatch"></span>빗금: 담당자 입력값 (자동 수집 시작 전 기간)</span>';
       h += '</div>';
     }
     h += '<div class="overflow-x" style="margin-top:12px" id="q-table">'+renderCourseQuarterTable(channels, state.views, state.viewsEst)+'</div>';
@@ -894,7 +894,7 @@
         var v = (state.views[ch] && state.views[ch][m]);
         var mt = state.viewsMeta[ch] && state.viewsMeta[ch][m];
         var isAuto = mt && mt.source === 'auto' && v != null;
-        h += '<td><input id="in-'+ch+'-'+m+'"'+(isAuto?' class="auto" title="자동 수집 값 (직접 고치면 수동 값으로 고정됩니다)"':'')+' type="number" min="0" step="1" value="'+esc(v==null ? '' : v)+'" placeholder="0" oninput="onCountInput(\''+ch+'\','+m+',this.value)">'+((state.viewsEst[ch] && state.viewsEst[ch][m]) ? '<span class="est-note">관리자 입력 '+fmt(state.viewsEst[ch][m])+'</span>' : '')+'</td>';
+        h += '<td><input id="in-'+ch+'-'+m+'"'+(isAuto?' class="auto" title="자동 수집 값 (직접 고치면 수동 값으로 고정됩니다)"':'')+' type="number" min="0" step="1" value="'+esc(v==null ? '' : v)+'" placeholder="0" oninput="onCountInput(\''+ch+'\','+m+',this.value)">'+((state.viewsEst[ch] && state.viewsEst[ch][m]) ? '<span class="est-note">담당자 입력 '+fmt(state.viewsEst[ch][m])+'</span>' : '')+'</td>';
       });
       h += '</tr>';
     });
@@ -977,7 +977,7 @@
     var rows = overviewRows();
     var colTot = [0,0,0,0], colEst = [0,0,0,0], all = 0, allE = 0;
     rows.forEach(function(r){ r.qs.forEach(function(v, i){ colTot[i] += v; colEst[i] += r.qe[i]; }); all += r.total; allE += r.est; });
-    var estCell = function(v, e, na){ return na ? '<td class="na">-</td>' : '<td>'+fmt(v)+(e ? '<span class="est">관리자 입력 '+fmt(e)+'</span>' : '')+'</td>'; };
+    var estCell = function(v, e, na){ return na ? '<td class="na">-</td>' : '<td>'+fmt(v)+(e ? '<span class="est">담당자 입력 '+fmt(e)+'</span>' : '')+'</td>'; };
 
     h += '<div class="card" style="margin-top:14px">';
     h += '<div class="panel-head" style="flex-wrap:wrap; gap:10px"><h2 style="font-size:15px">'+state.year+'년 강좌별 분기 조회수</h2>'+renderChannelFilter(chs)+'</div>';
@@ -998,15 +998,15 @@
     rows.forEach(function(r){
       h += '<tr><td><a href="javascript:void 0" style="color:inherit;text-decoration:none" data-id="'+esc(r.c.id)+'" onclick="openCourseViews(this.getAttribute(\'data-id\'))">'+esc(r.c.title)+'</a><span class="cc">'+esc(r.c.category || '미분류')+'</span></td>';
       r.qs.forEach(function(v, i){ h += estCell(v, r.qe[i], i+1 > lq); });
-      h += '<td><b>'+fmt(r.total)+'</b>'+(r.est ? '<span class="est">관리자 입력 '+fmt(r.est)+'</span>' : '')+'</td>';
+      h += '<td><b>'+fmt(r.total)+'</b>'+(r.est ? '<span class="est">담당자 입력 '+fmt(r.est)+'</span>' : '')+'</td>';
       var pct = Math.round(r.total / maxT * 100);
       h += '<td><div style="height:8px;border-radius:4px;background:var(--line-soft)"><div style="height:8px;border-radius:4px;width:'+pct+'%;background:var(--primary)"></div></div></td></tr>';
     });
     h += '<tr class="tot"><td>합계</td>';
     colTot.forEach(function(v, i){ h += estCell(v, colEst[i], i+1 > lq); });
-    h += '<td>'+fmt(all)+(allE ? '<span class="est">관리자 입력 '+fmt(allE)+'</span>' : '')+'</td><td></td></tr>';
+    h += '<td>'+fmt(all)+(allE ? '<span class="est">담당자 입력 '+fmt(allE)+'</span>' : '')+'</td><td></td></tr>';
     h += '</tbody></table></div>';
-    h += '<div class="save-hint">강좌명을 누르면 해당 강좌의 채널별 실적 화면으로 이동합니다.'+(allE ? ' "관리자 입력"은 자동 수집 시작 전 기간에 관리자가 일괄등록한 값입니다(합계에 포함).' : '')+'</div>';
+    h += '<div class="save-hint">강좌명을 누르면 해당 강좌의 채널별 실적 화면으로 이동합니다.'+(allE ? ' "담당자 입력"은 자동 수집 시작 전 기간에 담당자가 일괄등록한 값입니다(합계에 포함).' : '')+'</div>';
     h += '</div>';
     return h;
   }
@@ -1016,7 +1016,7 @@
     if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.'); return; }
     if(!state.overview) return;
     var chs = overviewChannels();
-    var head = ['강좌명', '카테고리', '채널'].concat(QUARTERS.map(function(q){ return q + '분기'; })).concat(['합계', '그중 관리자 입력값']);
+    var head = ['강좌명', '카테고리', '채널'].concat(QUARTERS.map(function(q){ return q + '분기'; })).concat(['합계', '그중 담당자 입력값']);
     var rows = [head];
     filteredCourses().forEach(function(c){
       var v = state.overview[c.id] || {}, e = (state.overviewEst && state.overviewEst[c.id]) || {};
@@ -1034,7 +1034,7 @@
     var wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, state.year + '년 분기별');
     if(rows.some(function(r, i){ return i > 0 && r[r.length - 1] > 0; })){
-      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([['"그중 관리자 입력값"은 자동 수집 시작 전 기간에 관리자가 일괄등록(구분=관리자입력값)한 값입니다. 분기 값과 합계에 포함되어 있습니다.']]), '관리자 입력값 안내');
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([['"그중 담당자 입력값"은 자동 수집 시작 전 기간에 담당자가 일괄등록(구분=담당자입력)한 값입니다. 분기 값과 합계에 포함되어 있습니다.']]), '담당자 입력값 안내');
     }
     window.XLSX.writeFile(wb, '강좌별 분기 조회수_' + state.year + '.xlsx');
   };
@@ -1083,7 +1083,7 @@
     if(state.modal !== 'import-views') return '';
     var h = '<div class="overlay" onclick="if(event.target===this) closeModal()"><div class="modal">';
     h += '<h3>조회수 엑셀 일괄등록</h3>';
-    h += '<div class="hint">"엑셀 양식 다운로드"로 받은 파일의 <code>강좌명</code>, <code>채널</code>, <code>연도</code>, <code>월</code>, <code>조회수</code> 열에 값을 채운 뒤 업로드하세요.<br>강좌명은 소통관에 등록된 이름과 정확히 같아야 하며, 채널은 <code>SMMOOC</code> / <code>YouTube</code> / <code>SWUNIV</code> / <code>KOCW</code> 중 하나여야 합니다. 같은 강좌·채널·연도·월 행은 기존 값을 덮어씁니다. 조회수 칸이 빈 행은 건너뜁니다.<br><code>구분</code> 열에 <code>관리자입력값</code>이라고 적은 행은 자동 수집값과 따로 저장되어 화면에서 빗금·"관리자 입력"으로 구분됩니다.</div>';
+    h += '<div class="hint">"엑셀 양식 다운로드"로 받은 파일의 <code>강좌명</code>, <code>채널</code>, <code>연도</code>, <code>월</code>, <code>조회수</code> 열에 값을 채운 뒤 업로드하세요.<br>강좌명은 소통관에 등록된 이름과 정확히 같아야 하며, 채널은 <code>SMMOOC</code> / <code>YouTube</code> / <code>SWUNIV</code> / <code>KOCW</code> 중 하나여야 합니다. 같은 강좌·채널·연도·월 행은 기존 값을 덮어씁니다. 조회수 칸이 빈 행은 건너뜁니다.<br><code>구분</code> 열에 <code>담당자입력</code>이라고 적은 행은 자동 수집값과 따로 저장되어 화면에서 빗금·"담당자 입력"으로 구분됩니다.</div>';
     h += '<div><label class="field-label">엑셀 파일 선택</label><input type="file" accept=".xlsx,.xls" onchange="onViewsExcelChosen(this)"'+(state.importing?' disabled':'')+'></div>';
     h += '<div class="import-status">'+esc(state.importStatus)+'</div>';
     h += '<div class="modal-actions"><button class="btn-ghost" onclick="closeModal()"'+(state.importing?' disabled':'')+'>닫기</button></div>';
@@ -1155,7 +1155,7 @@
         if(!(month >= 1 && month <= 12)){ errors.push(rowNo + '행: 월 값은 1~12여야 합니다.'); return; }
         if(!isFinite(count) || count < 0 || Math.floor(count) !== count){ errors.push(rowNo + '행: 조회수는 0 이상의 정수여야 합니다.'); return; }
         var cid = titleToId[title];
-        var gubun = String(row['구분'] || '').replace(/\s/g, ''); var isEst = gubun === '관리자입력값' || gubun === '추정';
+        var gubun = String(row['구분'] || '').replace(/\s/g, ''); var isEst = gubun === '담당자입력' || gubun === '담당자입력값' || gubun === '관리자입력값' || gubun === '추정';
         entries[viewDocId(cid, chKey, year, month) + (isEst ? '#est' : '')] = { courseId: cid, channel: chKey, year: year, month: month, count: count, est: isEst };
       });
       var list = Object.keys(entries).map(function(k){ return { id: k, e: entries[k] }; });
@@ -1181,9 +1181,9 @@
         var batch = db.batch();
         chunks[ci].forEach(function(it){
           var docId = it.id.replace(/#est$/, '');
-          // 구분=관리자입력값: 자동 수집·월별 입력(count)과 따로 adminCount에 저장 → 화면에서 빗금/"관리자 입력"으로 구분, 자동 수집과도 겹치지 않음
+          // 구분=담당자입력값: 자동 수집·월별 입력(count)과 따로 adminCount에 저장 → 화면에서 빗금/"담당자 입력"으로 구분, 자동 수집과도 겹치지 않음
           var data = it.e.est
-            ? { channel: it.e.channel, year: it.e.year, month: it.e.month, adminCount: it.e.count, adminNote: '관리자 입력값(자동 수집 시작 전 기간)', adminUpdatedAt: Date.now() }
+            ? { channel: it.e.channel, year: it.e.year, month: it.e.month, adminCount: it.e.count, adminNote: '담당자 입력(자동 수집 시작 전 기간)', adminUpdatedAt: Date.now() }
             : { channel: it.e.channel, year: it.e.year, month: it.e.month, count: it.e.count, source: 'manual', updatedAt: Date.now() };
           batch.set(db.doc('courses/' + it.e.courseId + '/monthlyViews/' + docId), data, { merge: true });
         });
