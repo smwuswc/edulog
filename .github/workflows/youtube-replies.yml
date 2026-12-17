@@ -4,7 +4,7 @@ name: 소통관 답변 → YouTube 답글
 # 설정(YT_REPLY_REFRESH_TOKEN 등)이 없으면 아무것도 하지 않고 끝납니다. collector/README.md 참고.
 on:
   schedule:
-    - cron: '7 * * * *'   # 매시 7분
+    - cron: '*/15 * * * *'   # 15분마다 (소통관 화면에서 바로 못 올린 답변을 대신 올림)
   workflow_dispatch:
     inputs:
       dry_run:

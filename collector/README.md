@@ -86,7 +86,7 @@ node comments.mjs --course=강좌ID       # 강좌 하나만
 
 ### 소통관 답변을 YouTube 답글로 자동 게시 (한 번만 설정)
 
-관리자가 소통관에서 YouTube 댓글 글에 답변을 등록하면, 매시 7분에 **답변 계정(smwu.swc@gmail.com)의 YouTube 채널 이름으로** 원래 댓글에 답글이 달립니다. 링크가 든 답글은 YouTube가 검토 보류(다른 사람에게 안 보임)하므로 답변 내용만 올립니다.
+관리자가 소통관에서 YouTube 댓글 글에 답변을 등록하면, 15분마다 **답변 계정(smwu.swc@gmail.com)의 YouTube 채널 이름으로** 원래 댓글에 답글이 달립니다. 링크가 든 답글은 YouTube가 검토 보류(다른 사람에게 안 보임)하므로 답변 내용만 올립니다.
 
 1. smwu.swc@gmail.com으로 YouTube에 로그인해 채널(핸들)이 없으면 만듭니다. 채널이 있어야 댓글을 달 수 있습니다.
 2. [OAuth 동의 화면](https://console.cloud.google.com/auth/audience?project=swcu-ebf98): 테스트 사용자에 smwu.swc@gmail.com 추가.

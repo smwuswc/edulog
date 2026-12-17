@@ -135,7 +135,7 @@ export function mergePost(existing, post) {
  * 소통관에서 관리자가 쓴 답변 중 아직 YouTube에 답글로 올라가지 않은 글을 고릅니다.
  * @param {{id:string, courseId:string, data:object}[]} posts
  */
-export function pendingReplies(posts) {
+export function pendingReplies(posts, now = Date.now()) {
   return posts.filter(({ data: d }) => d
     && d.source === 'youtube'
     && typeof d.answer === 'string' && d.answer.trim()
@@ -143,7 +143,9 @@ export function pendingReplies(posts) {
     && d.youtube && d.youtube.commentId
     && !d.youtube.ownerReplied
     && !d.youtube.replyCommentId
-    && !d.youtube.replyError);
+    && !d.youtube.replyError
+    // 소통관 화면에서 바로 올리는 중이면(10분 이내) 건너뜀
+    && !(typeof d.youtube.postingAt === 'number' && now - d.youtube.postingAt < 10 * 60 * 1000));
 }
 
 // YouTube 답글 본문 (댓글 최대 10,000자)
