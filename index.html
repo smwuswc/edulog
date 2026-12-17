@@ -1164,7 +1164,7 @@
         render();
         return;
       }
-      var total = list.length, done = 0, failed = 0, size = 400;
+      var total = list.length, done = 0, failed = 0, size = 400, lastErr = '';
       state.importing = true;
       state.importStatus = '0/' + total + '개 등록 중…';
       render();
@@ -1174,7 +1174,8 @@
         if(ci >= chunks.length){
           state.importing = false;
           state.importStatus = '완료: ' + done + '개 등록' + (failed ? ', ' + failed + '개 실패' : '') + (errors.length ? ' · 건너뜀 ' + errors.length + '개' : '')
-            + (errors.length ? '\n' + errors.slice(0, 5).join('\n') : '');
+            + (errors.length ? '\n' + errors.slice(0, 5).join('\n') : '')
+            + (lastErr ? '\n저장 오류: ' + lastErr + (lastErr === 'permission-denied' ? ' (Firebase 보안 규칙이 이 저장을 막고 있습니다)' : '') : '');
           render();
           return;
         }
@@ -1189,6 +1190,7 @@
         });
         batch.commit().then(function(){ done += chunks[ci].length; }).catch(function(err){
           console.error('batch import failed', err); failed += chunks[ci].length;
+          if(!lastErr) lastErr = (err && (err.code || err.message)) || 'unknown';
         }).then(function(){ state.importStatus = (done + failed) + '/' + total + '개 처리 중…'; render(); next(ci + 1); });
       })(0);
     };
