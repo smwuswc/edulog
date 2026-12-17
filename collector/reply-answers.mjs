@@ -75,7 +75,7 @@ async function main() {
     const row = { course: p.courseTitle, author: p.data.author, url: y.url };
     try {
       if (!DRY_RUN) {
-        const r = await yt(token, 'POST', 'comments', { part: 'snippet' }, { snippet: { parentId: y.commentId, textOriginal: replyText(p.data.answer, p.courseId) } });
+        const r = await yt(token, 'POST', 'comments', { part: 'snippet' }, { snippet: { parentId: y.commentId, textOriginal: replyText(p.data.answer) } });
         await p.ref.set({ youtube: { replyCommentId: r.id, replyPostedAt: Date.now(), ownerReplied: true } }, { merge: true });
       }
       row.ok = true;

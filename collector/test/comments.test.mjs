@@ -111,6 +111,6 @@ test('pendingReplies: 소통관에서 쓴 답변 중 아직 YouTube에 안 올�
   assert.deepEqual(pendingReplies(posts).map((p) => p.id), ['a', 'f']);
 });
 
-test('replyText: 답변 뒤에 강좌 소통관 주소를 붙임', () => {
-  assert.equal(replyText(' 감사합니다 ', 'abc'), '감사합니다\n\n📮 이 강좌의 질의·평가·개선사항은 소통관에서도 받고 있어요: https://smwuswc.github.io/edutalk/#c=abc');
+test('replyText: 링크 없이 답변만 (링크가 있으면 YouTube가 보류함)', () => {
+  assert.equal(replyText(' 감사합니다 '), '감사합니다');
 });
