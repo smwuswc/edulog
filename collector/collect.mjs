@@ -25,7 +25,7 @@ const ONLY_COURSE = (args.find((a) => a.startsWith('--course=')) || '').slice(9)
 const channelsToRun = ONLY.length ? CHANNELS.filter((c) => ONLY.map((o) => o.toLowerCase()).includes(c.toLowerCase())) : CHANNELS;
 
 // ---------- Firestore ----------
-async function initFirestore() {
+export async function initFirestore() {
   const { initializeApp, cert, applicationDefault } = await import('firebase-admin/app');
   const { getFirestore } = await import('firebase-admin/firestore');
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -42,7 +42,7 @@ async function initFirestore() {
 
 // ---------- YouTube ----------
 const YT = 'https://www.googleapis.com/youtube/v3';
-async function ytGet(path, params) {
+export async function ytGet(path, params) {
   const key = process.env.YOUTUBE_API_KEY;
   if (!key) throw new Error('YOUTUBE_API_KEY가 설정되지 않았습니다.');
   const qs = new URLSearchParams({ ...params, key });

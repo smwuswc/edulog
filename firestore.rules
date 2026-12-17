@@ -1,0 +1,110 @@
+rules_version = '2';
+
+// 온라인 SW강좌 소통관 — Firestore 보안 규칙
+//  · 누구나(로그인 없이): 강좌/문의/평가 읽기, 문의·개선사항·평가 새 글 등록
+//  · 관리자(admins 컬렉션에 이메일이 등록된 구글 계정)만: 강좌 등록·수정·삭제, 답변 작성, 글 삭제
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 관리자 여부: admins/{이메일(소문자)} 문서가 있고, 구글이 이메일을 확인한 로그인 계정
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    // 등록 시각이 현재 시각과 하루 이상 차이 나면 거부 (정렬 조작 방지)
+    function nearNow(ts) {
+      return ts is number
+        && ts > request.time.toMillis() - 86400000
+        && ts < request.time.toMillis() + 86400000;
+    }
+
+    function validPost() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['type', 'author', 'content', 'createdAt', 'answer', 'answeredAt'])
+        && d.keys().hasAll(['type', 'author', 'content', 'createdAt'])
+        && d.type in ['qna', 'improve']
+        && d.author is string && d.author.size() >= 1 && d.author.size() <= 40
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 2000
+        && nearNow(d.createdAt)
+        && d.get('answer', null) == null
+        && d.get('answeredAt', null) == null;
+    }
+
+    function validScore(v) {
+      return v is int && v >= 1 && v <= 5;
+    }
+
+    function validReview() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['author', 'scores', 'overall', 'comment', 'createdAt'])
+        && d.keys().hasAll(['author', 'scores', 'overall', 'createdAt'])
+        && d.author is string && d.author.size() >= 1 && d.author.size() <= 40
+        && d.scores is map
+        && d.scores.keys().hasOnly(['content', 'clarity', 'difficulty', 'recommend'])
+        && d.scores.keys().hasAll(['content', 'clarity', 'difficulty', 'recommend'])
+        && validScore(d.scores.content)
+        && validScore(d.scores.clarity)
+        && validScore(d.scores.difficulty)
+        && validScore(d.scores.recommend)
+        && d.overall is number && d.overall >= 1 && d.overall <= 5
+        && (!('comment' in d) || (d.comment is string && d.comment.size() <= 2000))
+        && nearNow(d.createdAt);
+    }
+
+    function validCount(v) {
+      return v is int && v >= 0 && v <= 100000000;
+    }
+
+    // edulog 월별 조회수 문서 검증
+    //  · count: 자동 수집·월별 직접 입력값 / adminCount: 일괄등록 구분=담당자입력 값
+    //  · cumStart·cumEnd 등: 매일 자동 수집기가 남기는 누적값 기록
+    function validViews() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['channel', 'year', 'month', 'count', 'updatedAt', 'source',
+                               'adminCount', 'adminNote', 'adminUpdatedAt',
+                               'cumStart', 'cumStartDate', 'cumEnd', 'cumEndDate', 'autoUpdatedAt'])
+        && d.keys().hasAll(['channel', 'year', 'month'])
+        && (d.keys().hasAny(['count']) || d.keys().hasAny(['adminCount']))
+        && d.channel in ['SMMOOC', 'YouTube', 'SWUNIV', 'KOCW']
+        && d.year is int && d.year >= 2000 && d.year <= 2100
+        && d.month is int && d.month >= 1 && d.month <= 12
+        && (!('count' in d) || validCount(d.count))
+        && (!('adminCount' in d) || validCount(d.adminCount))
+        && (!('source' in d) || d.source in ['manual', 'auto', 'youtube-analytics'])
+        && (!('adminNote' in d) || (d.adminNote is string && d.adminNote.size() <= 200));
+    }
+
+    // 관리자 목록: 로그인한 본인 문서 1개만 조회 가능, 목록 조회·수정은 콘솔에서만
+    match /admins/{email} {
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+      allow list, create, update, delete: if false;
+    }
+
+    match /courses/{courseId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+
+      match /posts/{postId} {
+        allow read: if true;
+        allow create: if validPost();
+        allow update: if isAdmin();   // 답변 작성
+        allow delete: if isAdmin();
+      }
+
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow create: if validReview();
+        allow update, delete: if isAdmin();
+      }
+
+      // edulog(실적관리): 월별 조회수 — 읽기·쓰기 모두 관리자만
+      match /monthlyViews/{viewId} {
+        allow read: if isAdmin();
+        allow create, update: if isAdmin() && validViews();
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}

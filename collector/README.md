@@ -48,3 +48,21 @@ node collect.mjs --only=SWUNIV             # 기록
 ```bash
 npm test
 ```
+
+## YouTube 과거 월별 조회수 가져오기 (한 번만)
+
+YouTube Analytics에서 각 강좌 재생목록 동영상의 **실제 월별 조회수**를 받아, 동영상이 처음 올라온 달부터 지난달까지 채웁니다.
+직접 입력한 달은 덮어쓰지 않고, 결과 표에 입력값과 분석값의 차이만 보여줍니다.
+
+채널 주인 계정의 허락이 필요해서, 아래 준비를 한 번 해야 합니다.
+
+1. [Google Cloud API 라이브러리](https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com?project=swcu-ebf98)에서 **YouTube Analytics API** "사용".
+2. [OAuth 동의 화면](https://console.cloud.google.com/auth/overview?project=swcu-ebf98): 대상 "외부", 앱 이름 아무거나 → **테스트 사용자**에 YouTube 채널(숙명여자대학교 SW중심대학사업단)을 관리하는 구글 계정 추가.
+3. [클라이언트 만들기](https://console.cloud.google.com/auth/clients/create?project=swcu-ebf98): 유형 **웹 애플리케이션**, 승인된 리디렉션 URI에 `https://developers.google.com/oauthplayground` 추가 → 클라이언트 ID와 보안 비밀 복사.
+4. [OAuth Playground](https://developers.google.com/oauthplayground) → 오른쪽 위 톱니바퀴 → "Use your own OAuth credentials" 체크 → 3번의 ID·비밀 입력
+   → 왼쪽 아래 입력칸에 `https://www.googleapis.com/auth/yt-analytics.readonly` 입력 → Authorize APIs
+   → 채널 계정으로 로그인(채널 선택 화면이 나오면 사업단 채널 선택) → "Exchange authorization code for tokens" → **Refresh token** 복사.
+5. 저장소 Secrets에 `YT_OAUTH_CLIENT_ID`, `YT_OAUTH_CLIENT_SECRET`, `YT_OAUTH_REFRESH_TOKEN` 등록.
+6. Actions → "조회수 자동 수집" → Run workflow → 무엇을 실행할까요: **YouTube 과거 월별 조회수 가져오기**, "시험 실행" 체크 → 결과 표 확인 후 체크 해제하고 다시 실행.
+
+테스트 모드 앱의 Refresh token은 7일 뒤 만료되므로, 한 번 가져온 뒤에는 Secrets에서 지워도 됩니다.
