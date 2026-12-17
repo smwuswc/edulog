@@ -41,7 +41,7 @@ async function yt(token, method, path, params, body) {
     headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const json = await res.json().catch(() => ({}));
+  const json = res.status === 204 ? {} : await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`YouTube API ${res.status}: ${json?.error?.message || res.statusText}`);
   return json;
 }
@@ -75,11 +75,19 @@ async function main() {
     const row = { course: p.courseTitle, author: p.data.author, url: y.url };
     try {
       if (!DRY_RUN) {
+        // 관리자가 소통관에서 "YouTube에 다시 올리기"를 누른 글: 예전 답글을 지우고 새로 올립니다.
+        if (y.deleteCommentId) {
+          await yt(token, 'DELETE', 'comments', { id: y.deleteCommentId }).catch((e) => {
+            if (!/404|not found/i.test(e.message)) throw e;
+          });
+          await p.ref.set({ youtube: { deleteCommentId: null } }, { merge: true });
+          row.deleted = true;
+        }
         const r = await yt(token, 'POST', 'comments', { part: 'snippet' }, { snippet: { parentId: y.commentId, textOriginal: replyText(p.data.answer) } });
         await p.ref.set({ youtube: { replyCommentId: r.id, replyPostedAt: Date.now(), ownerReplied: true } }, { merge: true });
       }
       row.ok = true;
-      console.log(`  ✓ ${p.courseTitle} · ${p.data.author}: 답글 ${DRY_RUN ? '게시 예정' : '게시'}`);
+      console.log(`  ✓ ${p.courseTitle} · ${p.data.author}: ${row.deleted ? '예전 답글 삭제 후 ' : ''}답글 ${DRY_RUN ? '게시 예정' : '게시'}`);
     } catch (e) {
       row.ok = false; row.error = e.message;
       console.log(`  ✗ ${p.courseTitle} · ${p.data.author}: ${e.message}`);
