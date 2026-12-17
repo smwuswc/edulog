@@ -144,6 +144,9 @@
   table.q-tbl tr.tot td{font-weight:700; color:var(--ink); border-top:1px solid var(--line); border-bottom:none;}
   table.q-tbl td.na{color:var(--ink-faint);}
   table.q-tbl .cc{display:block; font-size:10.5px; font-weight:400; color:var(--ink-faint);}
+  .est-note{display:block; font-size:10px; color:var(--ink-faint); margin-top:2px; font-family:var(--font-mono);}
+  table.q-tbl .est{display:block; font-size:10px; font-weight:400; color:var(--ink-faint);}
+  .legend .sw.hatch{background:repeating-linear-gradient(45deg, var(--ink-faint) 0 2px, transparent 2px 5px); border:1px solid var(--ink-faint);}
   .auto-tag{display:inline-block; font-size:10px; font-weight:600; color:var(--good); background:var(--good-soft); border-radius:4px; padding:0 5px; margin-left:4px; vertical-align:middle;}
   .input-tbl input.auto{border-color:color-mix(in srgb, var(--good) 45%, var(--line));}
 
@@ -249,10 +252,12 @@
     viewsLoaded: false,
     views: {},
     viewsError: '',
+    viewsEst: {},        // {channel: {month: 추정 조회수}} (엑셀 일괄등록에서 구분=추정)
     viewsMeta: {},       // {channel: {month: {source, cumEnd, cumEndDate}}}
     chartChannel: '',    // '' = 전체(채널별 누적 막대), 아니면 해당 채널만
     overview: null,      // {courseId: {channel: {month: count}}} (선택 연도, 분기 집계 탭)
     overviewYear: null,
+    overviewEst: null,
     overviewLoading: false,
     overviewError: '',
     qna: null,           // {courseId: {qna, improve, review, pending}} (선택 연도 기준)
@@ -305,7 +310,7 @@
   function stopAll(){
     Object.keys(unsub).forEach(function(k){ if(unsub[k]){ try{ unsub[k](); }catch(e){} unsub[k] = null; } });
     state.courses = []; state.coursesLoaded = false; state.courseId = null;
-    state.views = {}; state.viewsMeta = {}; state.viewsLoaded = false; state.viewsError = '';
+    state.views = {}; state.viewsMeta = {}; state.viewsEst = {}; state.viewsLoaded = false; state.viewsError = '';
     state.overview = null; state.overviewYear = null;
     state.qna = null; state.qnaYear = null; state.qnaError = '';
   }
@@ -405,7 +410,7 @@
   function selectCourse(id){
     state.courseId = id;
     state.viewsLoaded = false;
-    state.views = {}; state.viewsMeta = {};
+    state.views = {}; state.viewsMeta = {}; state.viewsEst = {};
     subscribeViews();
     render();
   }
@@ -418,17 +423,19 @@
     state.viewsError = '';
     unsub.views = db.collection('courses/' + cid + '/monthlyViews').where('year', '==', yr).onSnapshot(function(snap){
       if(cid !== state.courseId || yr !== state.year) return;
-      var v = {}, meta = {};
+      var v = {}, meta = {}, est = {};
       snap.docs.forEach(function(d){
         var data = d.data();
         if(!v[data.channel]) v[data.channel] = {};
         if(!meta[data.channel]) meta[data.channel] = {};
         if(typeof data.count === 'number') v[data.channel][data.month] = data.count;
+        if(typeof data.estCount === 'number') (est[data.channel] = est[data.channel] || {})[data.month] = data.estCount;
         meta[data.channel][data.month] = { source: data.source || 'manual', cumEnd: data.cumEnd, cumEndDate: data.cumEndDate };
       });
       state.views = v;
       state.viewsMeta = meta;
-      if(state.overview && state.overviewYear === yr) state.overview[cid] = v;
+      state.viewsEst = est;
+      if(state.overview && state.overviewYear === yr){ state.overview[cid] = v; state.overviewEst[cid] = est; }
       state.viewsLoaded = true;
       renderKeepInput();
     }, function(err){
@@ -442,7 +449,7 @@
   window.setYear = function(y){
     state.year = parseInt(y, 10);
     state.viewsLoaded = false;
-    state.views = {}; state.viewsMeta = {};
+    state.views = {}; state.viewsMeta = {}; state.viewsEst = {};
     subscribeViews();
     if(state.tab === 'qna') loadQna(true);
     if(state.tab === 'quarter') loadOverview(true);
@@ -616,8 +623,8 @@
     var t = $('sum-total'), a = $('sum-avg');
     if(t) t.textContent = fmt(s.total);
     if(a) a.textContent = fmt(s.avg);
-    var cw = $('chart-wrap'); if(cw) cw.innerHTML = renderQuarterChart(chs, state.views);
-    var qt = $('q-table'); if(qt) qt.innerHTML = renderCourseQuarterTable(chs, state.views);
+    var cw = $('chart-wrap'); if(cw) cw.innerHTML = renderQuarterChart(chs, state.views, state.viewsEst);
+    var qt = $('q-table'); if(qt) qt.innerHTML = renderCourseQuarterTable(chs, state.views, state.viewsEst);
   }
 
   // ---------- 분기 집계 ----------
@@ -660,39 +667,47 @@
   }
 
   function computeSummary(channels){
-    var total = 0;
-    visibleChannels(channels).forEach(function(ch){ total += chSum(state.views, ch, MONTHS); });
+    var total = 0, est = 0;
+    visibleChannels(channels).forEach(function(ch){ total += chSum(state.views, ch, MONTHS); est += chSum(state.viewsEst, ch, MONTHS); });
+    total += est;
     var qn = lastQuarter(state.year) || 4;
-    return { total: total, avg: Math.round(total / qn), quarters: qn };
+    return { total: total, est: est, avg: Math.round(total / qn), quarters: qn };
   }
 
-  function renderCourseQuarterTable(channels, views){
+  // 칸 값: 실측+추정 합계, 추정이 있으면 아래에 작게 "추정 N"
+  function qCell(v, e, na){
+    if(na) return '<td class="na">-</td>';
+    return '<td>'+fmt(v + e)+(e ? '<span class="est">추정 '+fmt(e)+'</span>' : '')+'</td>';
+  }
+  function renderCourseQuarterTable(channels, views, est){
     var chs = visibleChannels(channels);
-    var qt = quarterTotals(chs, views), lq = lastQuarter(state.year);
+    var qt = quarterTotals(chs, views), qe = quarterTotals(chs, est || {}), lq = lastQuarter(state.year);
     var h = '<table class="q-tbl"><thead><tr><th>채널</th>';
     QUARTERS.forEach(function(q){ h += '<th>'+q+'분기</th>'; });
     h += '<th>합계</th></tr></thead><tbody>';
-    var colTot = [0,0,0,0];
+    var colTot = [0,0,0,0], colEst = [0,0,0,0];
     chs.forEach(function(ch){
-      var row = qt[ch], sum = 0;
+      var sum = 0, sumE = 0;
       h += '<tr><td>'+esc(ch)+'</td>';
-      row.forEach(function(v, i){ colTot[i] += v; sum += v; h += (i+1 > lq) ? '<td class="na">-</td>' : '<td>'+fmt(v)+'</td>'; });
-      h += '<td>'+fmt(sum)+'</td></tr>';
+      qt[ch].forEach(function(v, i){ var e = qe[ch][i]; colTot[i] += v; colEst[i] += e; sum += v; sumE += e; h += qCell(v, e, i+1 > lq); });
+      h += qCell(sum, sumE, false)+'</tr>';
     });
     if(chs.length > 1){
-      var all = 0;
+      var all = 0, allE = 0;
       h += '<tr class="tot"><td>합계</td>';
-      colTot.forEach(function(v, i){ all += v; h += (i+1 > lq) ? '<td class="na">-</td>' : '<td>'+fmt(v)+'</td>'; });
-      h += '<td>'+fmt(all)+'</td></tr>';
+      colTot.forEach(function(v, i){ all += v; allE += colEst[i]; h += qCell(v, colEst[i], i+1 > lq); });
+      h += qCell(all, allE, false)+'</tr>';
     }
     h += '</tbody></table>';
     return h;
   }
 
   // 분기별 막대 차트: 전체면 채널별 누적 막대, 채널 하나면 단일 막대
-  function renderQuarterChart(channels, views){
+  function renderQuarterChart(channels, views, est){
     var chs = visibleChannels(channels);
-    var qt = quarterTotals(chs, views), lq = lastQuarter(state.year);
+    var qm = quarterTotals(chs, views), qe = quarterTotals(chs, est || {}), lq = lastQuarter(state.year);
+    var qt = {};
+    chs.forEach(function(ch){ qt[ch] = qm[ch].map(function(v, i){ return v + qe[ch][i]; }); });
     var totals = QUARTERS.map(function(q, i){ return chs.reduce(function(a, ch){ return a + qt[ch][i]; }, 0); });
     var maxV = Math.max.apply(null, totals.concat([0]));
     if(maxV === 0) maxV = 10;
@@ -702,6 +717,7 @@
     var slot = plotW / 4, barW = Math.min(76, slot * 0.5);
     var y = function(v){ return padT + plotH - (v / niceMax) * plotH; };
     var svg = '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="'+h+'" role="img" aria-label="'+state.year+'년 분기별 조회수 차트">';
+    svg += '<defs><pattern id="est-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--surface)" fill-opacity=".6"/></pattern></defs>';
     for(var i = 0; i <= 4; i++){
       var val = Math.round(niceMax * i / 4), yy = y(val);
       svg += '<line x1="'+padL+'" y1="'+yy+'" x2="'+(w-padR)+'" y2="'+yy+'" stroke="var(--line-soft)" stroke-width="1"/>';
@@ -729,6 +745,12 @@
         } else {
           svg += '<rect class="bar-seg" x="'+x0+'" y="'+top+'" width="'+barW+'" height="'+hh+'" fill="var('+colorVar+')"/>';
         }
+        // 추정 부분은 같은 색 위에 빗금
+        var e = qe[ch][qi];
+        if(e > 0){
+          var eh = Math.min(hh, (e / niceMax) * plotH);
+          svg += '<rect x="'+x0+'" y="'+top+'" width="'+barW+'" height="'+eh+'" fill="url(#est-hatch)"/>';
+        }
         base = top - 2;
       });
       svg += '<text x="'+cx+'" y="'+(y(totals[qi]) - 7)+'" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)" font-family="var(--font-mono)">'+fmt(totals[qi])+'</text>';
@@ -748,8 +770,8 @@
     var months = quarterMonths(q), total = 0;
     var h = '<div class="tt">'+state.year+'년 '+q+'분기 <span style="font-weight:400;color:var(--ink-faint)">('+months[0]+'~'+months[2]+'월)</span></div>';
     chs.forEach(function(ch){
-      var v = chSum(state.views, ch, months); total += v;
-      h += '<div class="tr"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--primary')+')"></span>'+esc(ch)+'<span class="v">'+fmt(v)+'</span></div>';
+      var e = chSum(state.viewsEst, ch, months), v = chSum(state.views, ch, months) + e; total += v;
+      h += '<div class="tr"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--primary')+')"></span>'+esc(ch)+(e ? ' <span style="color:var(--ink-faint)">(추정 '+fmt(e)+')</span>' : '')+'<span class="v">'+fmt(v)+'</span></div>';
     });
     if(chs.length > 1) h += '<div class="tr" style="border-top:1px solid var(--line-soft);margin-top:3px;padding-top:3px;font-weight:700">합계<span class="v">'+fmt(total)+'</span></div>';
     tip.innerHTML = h;
@@ -835,7 +857,7 @@
     var s = computeSummary(channels);
     var chLabel = state.chartChannel && channels.indexOf(state.chartChannel) !== -1 ? state.chartChannel + ' ' : '';
     h += '<div class="stat-row" style="margin-top:14px">';
-    h += '<div class="stat-tile"><div class="label">'+state.year+'년 '+esc(chLabel)+'조회수 합계</div><div class="val mono" id="sum-total">'+fmt(s.total)+'</div></div>';
+    h += '<div class="stat-tile"><div class="label">'+state.year+'년 '+esc(chLabel)+'조회수 합계'+(s.est ? ' (추정 '+fmt(s.est)+' 포함)' : '')+'</div><div class="val mono" id="sum-total">'+fmt(s.total)+'</div></div>';
     h += '<div class="stat-tile"><div class="label">분기 평균 ('+s.quarters+'개 분기 기준)</div><div class="val mono" id="sum-avg">'+fmt(s.avg)+'</div></div>';
     var cum = latestCumulative(visibleChannels(channels)), cumChs = Object.keys(cum);
     if(cumChs.length){
@@ -847,16 +869,18 @@
 
     h += '<div class="card">';
     h += '<div class="panel-head" style="flex-wrap:wrap; gap:10px"><h2 style="font-size:15px">분기별 조회수 <span style="font-size:12px; font-weight:500; color:var(--ink-faint)">· 강좌 전체 동영상 합계</span></h2>'+renderChannelFilter(channels)+'</div>';
-    h += '<div class="chart-wrap" id="chart-wrap">'+renderQuarterChart(channels, state.views)+'</div>';
+    h += '<div class="chart-wrap" id="chart-wrap">'+renderQuarterChart(channels, state.views, state.viewsEst)+'</div>';
     var vis = visibleChannels(channels);
-    if(vis.length > 1){
+    var hasEst = vis.some(function(ch){ return chSum(state.viewsEst, ch, MONTHS) > 0; });
+    if(vis.length > 1 || hasEst){
       h += '<div class="legend">';
-      vis.forEach(function(ch){
+      if(vis.length > 1) vis.forEach(function(ch){
         h += '<span class="li"><span class="sw" style="background:var('+(CHANNEL_VAR[ch] || '--ink-faint')+')"></span>'+esc(ch)+'</span>';
       });
+      if(hasEst) h += '<span class="li"><span class="sw hatch"></span>빗금: 추정치 (누적 조회수를 등록일부터 배분)</span>';
       h += '</div>';
     }
-    h += '<div class="overflow-x" style="margin-top:12px" id="q-table">'+renderCourseQuarterTable(channels, state.views)+'</div>';
+    h += '<div class="overflow-x" style="margin-top:12px" id="q-table">'+renderCourseQuarterTable(channels, state.views, state.viewsEst)+'</div>';
     h += '</div>';
 
     h += '<div class="card">';
@@ -870,7 +894,7 @@
         var v = (state.views[ch] && state.views[ch][m]);
         var mt = state.viewsMeta[ch] && state.viewsMeta[ch][m];
         var isAuto = mt && mt.source === 'auto' && v != null;
-        h += '<td><input id="in-'+ch+'-'+m+'"'+(isAuto?' class="auto" title="자동 수집 값 (직접 고치면 수동 값으로 고정됩니다)"':'')+' type="number" min="0" step="1" value="'+esc(v==null ? '' : v)+'" placeholder="0" oninput="onCountInput(\''+ch+'\','+m+',this.value)"></td>';
+        h += '<td><input id="in-'+ch+'-'+m+'"'+(isAuto?' class="auto" title="자동 수집 값 (직접 고치면 수동 값으로 고정됩니다)"':'')+' type="number" min="0" step="1" value="'+esc(v==null ? '' : v)+'" placeholder="0" oninput="onCountInput(\''+ch+'\','+m+',this.value)">'+((state.viewsEst[ch] && state.viewsEst[ch][m]) ? '<span class="est-note">추정 '+fmt(state.viewsEst[ch][m])+'</span>' : '')+'</td>';
       });
       h += '</tr>';
     });
@@ -893,20 +917,21 @@
     if(state.overviewLoading) return;
     if(!force && state.overview && state.overviewYear === state.year) return;
     state.overviewLoading = true; state.overviewError = '';
-    var yr = state.year, out = {};
+    var yr = state.year, out = {}, outEst = {};
     Promise.all(state.courses.map(function(c){
       return db.collection('courses/' + c.id + '/monthlyViews').where('year', '==', yr).get().then(function(snap){
-        var v = {};
+        var v = {}, e = {};
         snap.docs.forEach(function(d){
           var data = d.data();
+          if(typeof data.estCount === 'number') (e[data.channel] = e[data.channel] || {})[data.month] = data.estCount;
           if(typeof data.count !== 'number') return;
           (v[data.channel] = v[data.channel] || {})[data.month] = data.count;
         });
-        out[c.id] = v;
+        out[c.id] = v; outEst[c.id] = e;
       });
     })).then(function(){
       if(yr !== state.year){ state.overviewLoading = false; loadOverview(true); return; }
-      state.overview = out; state.overviewYear = yr; state.overviewLoading = false;
+      state.overview = out; state.overviewEst = outEst; state.overviewYear = yr; state.overviewLoading = false;
       render();
     }).catch(function(err){
       console.error('overview load', err);
@@ -928,9 +953,10 @@
   function overviewRows(){
     var chs = visibleChannels(overviewChannels());
     return filteredCourses().map(function(c){
-      var v = state.overview[c.id] || {};
-      var qs = QUARTERS.map(function(q){ return chs.reduce(function(a, ch){ return a + chSum(v, ch, quarterMonths(q)); }, 0); });
-      return { c: c, qs: qs, total: qs.reduce(function(a, b){ return a + b; }, 0) };
+      var v = state.overview[c.id] || {}, e = (state.overviewEst && state.overviewEst[c.id]) || {};
+      var qe = QUARTERS.map(function(q){ return chs.reduce(function(a, ch){ return a + chSum(e, ch, quarterMonths(q)); }, 0); });
+      var qs = QUARTERS.map(function(q, i){ return chs.reduce(function(a, ch){ return a + chSum(v, ch, quarterMonths(q)); }, 0) + qe[i]; });
+      return { c: c, qs: qs, qe: qe, total: qs.reduce(function(a, b){ return a + b; }, 0), est: qe.reduce(function(a, b){ return a + b; }, 0) };
     });
   }
 
@@ -949,8 +975,9 @@
     }
     var chs = overviewChannels(), lq = lastQuarter(state.year);
     var rows = overviewRows();
-    var colTot = [0,0,0,0], all = 0;
-    rows.forEach(function(r){ r.qs.forEach(function(v, i){ colTot[i] += v; }); all += r.total; });
+    var colTot = [0,0,0,0], colEst = [0,0,0,0], all = 0, allE = 0;
+    rows.forEach(function(r){ r.qs.forEach(function(v, i){ colTot[i] += v; colEst[i] += r.qe[i]; }); all += r.total; allE += r.est; });
+    var estCell = function(v, e, na){ return na ? '<td class="na">-</td>' : '<td>'+fmt(v)+(e ? '<span class="est">추정 '+fmt(e)+'</span>' : '')+'</td>'; };
 
     h += '<div class="card" style="margin-top:14px">';
     h += '<div class="panel-head" style="flex-wrap:wrap; gap:10px"><h2 style="font-size:15px">'+state.year+'년 강좌별 분기 조회수</h2>'+renderChannelFilter(chs)+'</div>';
@@ -970,16 +997,16 @@
     h += '<th>합계</th><th style="width:120px"></th></tr></thead><tbody>';
     rows.forEach(function(r){
       h += '<tr><td><a href="javascript:void 0" style="color:inherit;text-decoration:none" data-id="'+esc(r.c.id)+'" onclick="openCourseViews(this.getAttribute(\'data-id\'))">'+esc(r.c.title)+'</a><span class="cc">'+esc(r.c.category || '미분류')+'</span></td>';
-      r.qs.forEach(function(v, i){ h += (i+1 > lq) ? '<td class="na">-</td>' : '<td>'+fmt(v)+'</td>'; });
-      h += '<td><b>'+fmt(r.total)+'</b></td>';
+      r.qs.forEach(function(v, i){ h += estCell(v, r.qe[i], i+1 > lq); });
+      h += '<td><b>'+fmt(r.total)+'</b>'+(r.est ? '<span class="est">추정 '+fmt(r.est)+'</span>' : '')+'</td>';
       var pct = Math.round(r.total / maxT * 100);
       h += '<td><div style="height:8px;border-radius:4px;background:var(--line-soft)"><div style="height:8px;border-radius:4px;width:'+pct+'%;background:var(--primary)"></div></div></td></tr>';
     });
     h += '<tr class="tot"><td>합계</td>';
-    colTot.forEach(function(v, i){ h += (i+1 > lq) ? '<td class="na">-</td>' : '<td>'+fmt(v)+'</td>'; });
-    h += '<td>'+fmt(all)+'</td><td></td></tr>';
+    colTot.forEach(function(v, i){ h += estCell(v, colEst[i], i+1 > lq); });
+    h += '<td>'+fmt(all)+(allE ? '<span class="est">추정 '+fmt(allE)+'</span>' : '')+'</td><td></td></tr>';
     h += '</tbody></table></div>';
-    h += '<div class="save-hint">강좌명을 누르면 해당 강좌의 채널별 실적 화면으로 이동합니다.</div>';
+    h += '<div class="save-hint">강좌명을 누르면 해당 강좌의 채널별 실적 화면으로 이동합니다.'+(allE ? ' "추정"은 실제 측정값이 아니라, 수집 시작 전 기간에 누적 조회수를 등록일부터 배분한 값입니다(합계에 포함).' : '')+'</div>';
     h += '</div>';
     return h;
   }
@@ -989,22 +1016,26 @@
     if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.'); return; }
     if(!state.overview) return;
     var chs = overviewChannels();
-    var head = ['강좌명', '카테고리', '채널'].concat(QUARTERS.map(function(q){ return q + '분기'; })).concat(['합계']);
+    var head = ['강좌명', '카테고리', '채널'].concat(QUARTERS.map(function(q){ return q + '분기'; })).concat(['합계', '그중 추정치']);
     var rows = [head];
     filteredCourses().forEach(function(c){
-      var v = state.overview[c.id] || {};
-      var tot = [0,0,0,0];
+      var v = state.overview[c.id] || {}, e = (state.overviewEst && state.overviewEst[c.id]) || {};
+      var tot = [0,0,0,0], totE = 0;
       chs.forEach(function(ch){
-        var qs = QUARTERS.map(function(q){ return chSum(v, ch, quarterMonths(q)); });
+        var qs = QUARTERS.map(function(q){ return chSum(v, ch, quarterMonths(q)) + chSum(e, ch, quarterMonths(q)); });
+        var es = chSum(e, ch, MONTHS); totE += es;
         qs.forEach(function(x, i){ tot[i] += x; });
-        rows.push([c.title, c.category || '미분류', ch].concat(qs).concat([qs.reduce(function(a, b){ return a + b; }, 0)]));
+        rows.push([c.title, c.category || '미분류', ch].concat(qs).concat([qs.reduce(function(a, b){ return a + b; }, 0), es]));
       });
-      rows.push([c.title, c.category || '미분류', '전체'].concat(tot).concat([tot.reduce(function(a, b){ return a + b; }, 0)]));
+      rows.push([c.title, c.category || '미분류', '전체'].concat(tot).concat([tot.reduce(function(a, b){ return a + b; }, 0), totE]));
     });
     var ws = window.XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{wch:34},{wch:16},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12}];
+    ws['!cols'] = [{wch:34},{wch:16},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12}];
     var wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, state.year + '년 분기별');
+    if(rows.some(function(r, i){ return i > 0 && r[r.length - 1] > 0; })){
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([['"그중 추정치"는 실제 측정값이 아니라, 수집 시작 전 기간에 각 채널의 누적 조회수를 등록일부터 배분해 계산한 값입니다. 분기 값과 합계에 포함되어 있습니다.']]), '추정치 안내');
+    }
     window.XLSX.writeFile(wb, '강좌별 분기 조회수_' + state.year + '.xlsx');
   };
 
@@ -1052,7 +1083,7 @@
     if(state.modal !== 'import-views') return '';
     var h = '<div class="overlay" onclick="if(event.target===this) closeModal()"><div class="modal">';
     h += '<h3>조회수 엑셀 일괄등록</h3>';
-    h += '<div class="hint">"엑셀 양식 다운로드"로 받은 파일의 <code>강좌명</code>, <code>채널</code>, <code>연도</code>, <code>월</code>, <code>조회수</code> 열에 값을 채운 뒤 업로드하세요.<br>강좌명은 소통관에 등록된 이름과 정확히 같아야 하며, 채널은 <code>SMMOOC</code> / <code>YouTube</code> / <code>KOCW</code> 중 하나여야 합니다. 같은 강좌·채널·연도·월 행은 기존 값을 덮어씁니다. 조회수 칸이 빈 행은 건너뜁니다.</div>';
+    h += '<div class="hint">"엑셀 양식 다운로드"로 받은 파일의 <code>강좌명</code>, <code>채널</code>, <code>연도</code>, <code>월</code>, <code>조회수</code> 열에 값을 채운 뒤 업로드하세요.<br>강좌명은 소통관에 등록된 이름과 정확히 같아야 하며, 채널은 <code>SMMOOC</code> / <code>YouTube</code> / <code>SWUNIV</code> / <code>KOCW</code> 중 하나여야 합니다. 같은 강좌·채널·연도·월 행은 기존 값을 덮어씁니다. 조회수 칸이 빈 행은 건너뜁니다.<br><code>구분</code> 열에 <code>추정</code>이라고 적은 행은 실측값과 따로 "추정치"로 저장되어 화면에서 빗금·"추정"으로 구분됩니다.</div>';
     h += '<div><label class="field-label">엑셀 파일 선택</label><input type="file" accept=".xlsx,.xls" onchange="onViewsExcelChosen(this)"'+(state.importing?' disabled':'')+'></div>';
     h += '<div class="import-status">'+esc(state.importStatus)+'</div>';
     h += '<div class="modal-actions"><button class="btn-ghost" onclick="closeModal()"'+(state.importing?' disabled':'')+'>닫기</button></div>';
@@ -1064,12 +1095,12 @@
 
   window.downloadTemplate = function(){
     if(typeof window.XLSX === 'undefined'){ alert('엑셀 처리 기능을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.'); return; }
-    var rows = [['강좌명', '채널', '연도', '월', '조회수']];
+    var rows = [['강좌명', '채널', '연도', '월', '조회수', '구분']];
     state.courses.forEach(function(c){
-      channelsFor(c).forEach(function(ch){ rows.push([c.title, ch, state.year, '', '']); });
+      channelsFor(c).forEach(function(ch){ rows.push([c.title, ch, state.year, '', '', '']); });
     });
     var ws = window.XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{wch:34}, {wch:12}, {wch:8}, {wch:6}, {wch:10}];
+    ws['!cols'] = [{wch:34}, {wch:12}, {wch:8}, {wch:6}, {wch:10}, {wch:8}];
     var wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, '조회수입력');
     try{
@@ -1124,7 +1155,8 @@
         if(!(month >= 1 && month <= 12)){ errors.push(rowNo + '행: 월 값은 1~12여야 합니다.'); return; }
         if(!isFinite(count) || count < 0 || Math.floor(count) !== count){ errors.push(rowNo + '행: 조회수는 0 이상의 정수여야 합니다.'); return; }
         var cid = titleToId[title];
-        entries[viewDocId(cid, chKey, year, month)] = { courseId: cid, channel: chKey, year: year, month: month, count: count };
+        var isEst = String(row['구분'] || '').trim() === '추정';
+        entries[viewDocId(cid, chKey, year, month) + (isEst ? '#est' : '')] = { courseId: cid, channel: chKey, year: year, month: month, count: count, est: isEst };
       });
       var list = Object.keys(entries).map(function(k){ return { id: k, e: entries[k] }; });
       if(!list.length){
@@ -1148,9 +1180,12 @@
         }
         var batch = db.batch();
         chunks[ci].forEach(function(it){
-          batch.set(db.doc('courses/' + it.e.courseId + '/monthlyViews/' + it.id), {
-            channel: it.e.channel, year: it.e.year, month: it.e.month, count: it.e.count, source: 'manual', updatedAt: Date.now()
-          }, { merge: true });
+          var docId = it.id.replace(/#est$/, '');
+          // 구분=추정: 실측(count)과 따로 estCount에 저장 → 화면에서 빗금/"추정"으로 구분, 자동 수집과도 겹치지 않음
+          var data = it.e.est
+            ? { channel: it.e.channel, year: it.e.year, month: it.e.month, estCount: it.e.count, estMethod: '누적 조회수를 등록일부터 배분', estUpdatedAt: Date.now() }
+            : { channel: it.e.channel, year: it.e.year, month: it.e.month, count: it.e.count, source: 'manual', updatedAt: Date.now() };
+          batch.set(db.doc('courses/' + it.e.courseId + '/monthlyViews/' + docId), data, { merge: true });
         });
         batch.commit().then(function(){ done += chunks[ci].length; }).catch(function(err){
           console.error('batch import failed', err); failed += chunks[ci].length;
