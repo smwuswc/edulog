@@ -83,3 +83,18 @@ YouTube Analytics에서 각 강좌 재생목록 동영상의 **실제 월별 조
 node comments.mjs --dry-run            # 결과만 보기
 node comments.mjs --course=강좌ID       # 강좌 하나만
 ```
+
+### 소통관 답변을 YouTube 답글로 자동 게시 (한 번만 설정)
+
+관리자가 소통관에서 YouTube 댓글 글에 답변을 등록하면, 매시 7분에 **답변 계정(smwu.swc@gmail.com)의 YouTube 채널 이름으로** 원래 댓글에 답글이 달립니다. 답글 끝에는 그 강좌의 소통관 주소가 붙습니다.
+
+1. smwu.swc@gmail.com으로 YouTube에 로그인해 채널(핸들)이 없으면 만듭니다. 채널이 있어야 댓글을 달 수 있습니다.
+2. [OAuth 동의 화면](https://console.cloud.google.com/auth/audience?project=swcu-ebf98): 테스트 사용자에 smwu.swc@gmail.com 추가.
+   테스트 상태의 토큰은 7일 뒤 만료되므로, 계속 쓰려면 같은 화면에서 **앱 게시(프로덕션으로 푸시)** 를 누릅니다. (확인되지 않은 앱 경고가 뜨지만 "고급 → 계속"으로 진행 가능)
+3. 클라이언트 ID·보안 비밀은 위 "과거 월별 조회수"의 3번 것을 그대로 씁니다. (없으면 그 3번대로 만들기)
+4. [OAuth Playground](https://developers.google.com/oauthplayground) → 톱니바퀴 → "Use your own OAuth credentials"에 ID·비밀 입력
+   → 입력칸에 `https://www.googleapis.com/auth/youtube.force-ssl` → Authorize APIs → **smwu.swc@gmail.com**으로 로그인 → "Exchange authorization code for tokens" → Refresh token 복사.
+5. 저장소 Secrets에 `YT_REPLY_REFRESH_TOKEN`(4번 토큰), `YT_OAUTH_CLIENT_ID`, `YT_OAUTH_CLIENT_SECRET` 등록.
+6. Actions → "소통관 답변 → YouTube 답글" → Run workflow("시험 실행" 체크)로 게시 계정과 대상을 확인.
+
+설정 전에는 아무것도 하지 않고 끝나며, 소통관 관리자 화면의 "답글 문구 복사"로 직접 붙여 넣을 수 있습니다.
