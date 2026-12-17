@@ -146,9 +146,9 @@ export function pendingReplies(posts) {
     && !d.youtube.replyError);
 }
 
-// YouTube 답글 본문 (댓글 최대 10,000자). 소통관 주소를 붙여 다음 문의는 소통관으로도 오도록 안내합니다.
+// YouTube 답글 본문 (댓글 최대 10,000자)
+// 링크가 들어간 답글은 YouTube가 스팸 의심으로 "검토 보류"해 다른 사람에게 보이지 않으므로 답변만 올립니다.
 export const EDUTALK_URL = 'https://smwuswc.github.io/edutalk/';
-export function replyText(answer, courseId) {
-  const link = courseId ? `${EDUTALK_URL}#c=${encodeURIComponent(courseId)}` : EDUTALK_URL;
-  return clip(String(answer).trim(), 9000) + `\n\n📮 이 강좌의 질의·평가·개선사항은 소통관에서도 받고 있어요: ${link}`;
+export function replyText(answer) {
+  return clip(String(answer).trim(), 9000);
 }
